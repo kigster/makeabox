@@ -1,7 +1,7 @@
 // The pure modules behind the preview and the trace, tested without a page.
 import { tabCount, isoBox } from "../../app/javascript/lib/iso_box"
 import { chain } from "../../app/javascript/lib/laser_trace"
-import { slopedProfile } from "../../app/javascript/lib/sloped_profile"
+import { slopedProfile, slopeProblem } from "../../app/javascript/lib/sloped_profile"
 import { isoSlopedBox } from "../../app/javascript/lib/iso_sloped_box"
 
 describe("tabCount", () => {
@@ -122,6 +122,13 @@ describe("isoSlopedBox", () => {
     expect(draw({ lid: "full" }).markup).not.to.contain('class="inside floor"')
   })
 
+  // A plain lid lies on the side walls: a rectangle with no tabs, and none drawn after it.
+  it("draws the lifted plain lid without tabs", () => {
+    const afterTilted = (markup) => markup.slice(markup.indexOf('class="face tilted"'))
+    expect(count(afterTilted(draw({ lid: "plain" }).markup), "finger")).to.eq(0)
+    expect(count(afterTilted(draw({ lid: "full" }).markup), "finger")).to.be.greaterThan(0)
+  })
+
   it("leaves out a strip of zero size", () => {
     const { markup } = draw({ lid: "full", frontHeight: 0, slope: (Math.atan(4 / 6) * 180) / Math.PI })
     expect(count(markup, "face left") + count(markup, "face top")).to.eq(0)
@@ -135,5 +142,25 @@ describe("isoSlopedBox", () => {
 
   it("marks the dimension being edited", () => {
     expect(count(draw({ lid: "full", hot: "slope" }).markup, "dim hot")).to.eq(1)
+  })
+})
+
+describe("slopeProblem", () => {
+  const box = { height: 3, depth: 5, slope: 45, frontHeight: 1, lid: "full", unit: "in" }
+
+  it("passes a box that can be drawn, from a front of zero too", () => {
+    expect(slopeProblem(box)).to.eq("")
+    expect(slopeProblem({ ...box, frontHeight: 0, slope: 60, lid: "plain" })).to.eq("")
+  })
+
+  it("says what is wrong in the words BoxRequest uses", () => {
+    expect(slopeProblem({ ...box, slope: 90 })).to.eq("Slope needs an angle above 0 and below 90 degrees.")
+    expect(slopeProblem({ ...box, slope: NaN })).to.eq("Slope needs an angle above 0 and below 90 degrees.")
+    expect(slopeProblem({ ...box, frontHeight: NaN })).to.eq("Front height needs a number, zero or more.")
+    expect(slopeProblem({ ...box, frontHeight: 3 })).to.eq("Front height has to be lower than the height of the box.")
+    expect(slopeProblem({ ...box, lid: "back" })).to.eq("A sloped box cannot have the lid with tabs along the back.")
+    expect(slopeProblem({ ...box, slope: 20 })).to.eq(
+      "At 20° the slope runs 5.49 in back, deeper than the box. Make the slope steeper, the front taller, or the box deeper."
+    )
   })
 })

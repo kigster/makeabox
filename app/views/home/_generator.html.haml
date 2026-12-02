@@ -18,41 +18,7 @@
               data: {generator_target: 'form', action: 'submit->generator#generate'}}
     %p.hint{role: 'status', data: {generator_target: 'hint'}}
 
-    - { width: 5, height: 3, depth: 4 }.each do |name, value|
-      .field{data: {key: name}}
-        %label{for: "box_#{name}", data: {action: 'pointerdown->generator#scrub'}}
-          = name.to_s.capitalize
-          %i drag or ↑↓
-        .num
-          %input{id: "box_#{name}", name: "box[#{name}]", value: value, inputmode: 'decimal', required: true,
-                 data: {generator_target: 'number', action: 'input->generator#edit focus->generator#focus blur->generator#blur keydown->generator#nudge'}}
-          %span{data: {generator_target: 'unit'}} in
-        - if name == :width
-          -# On a phone the cell is too narrow for the whole label, so it says just "Reset".
-          %button.more.restart{type: 'button', 'aria-label': 'Reset to defaults', data: {action: 'generator#restart'}}
-            Reset
-            %span.wide to defaults
-
-    .field.thickness{data: {key: 'thickness'}}
-      %label{for: 'box_thickness', data: {action: 'pointerdown->generator#scrub'}}
-        Material thickness
-        %i drag or ↑↓
-      .num
-        %input#box_thickness{name: 'box[thickness]', value: 0.245, inputmode: 'decimal', required: true,
-                             data: {generator_target: 'number', action: 'input->generator#edit focus->generator#focus blur->generator#blur keydown->generator#nudge'}}
-        %span{data: {generator_target: 'unit'}} in
-      .chips{data: {generator_target: 'chips', action: 'click->generator#stock'}}
-
-    .field.notch{data: {key: 'notch'}}
-      %label{for: 'box_notch', data: {action: 'pointerdown->generator#scrub'}}
-        Notch length
-        %i drag or ↑↓
-      .num
-        %input#box_notch{name: 'box[notch]', inputmode: 'decimal', placeholder: 'auto',
-                         data: {generator_target: 'optional', action: 'input->generator#edit focus->generator#focus blur->generator#blur keydown->generator#nudge'}}
-        %span{data: {generator_target: 'unit'}} in
-      %small.range{data: {generator_target: 'range'}}
-
+    -# The first choices: the units, the lid and the shape of the front.
     .side
       .seg{role: 'group', 'aria-label': 'Units'}
         - { 'in' => 'inches', 'mm' => 'mm' }.each do |unit, text|
@@ -63,11 +29,78 @@
         %span.sr Top of the box
         %select{name: 'box[lid]', data: {generator_target: 'lid', action: 'change->generator#edit'}}
           %option{value: 'full'} Closed box
-          %option{value: 'back', disabled: !@settings[:lidsSupported]} Lid, tabs along the back
-          %option{value: 'plain', disabled: !@settings[:lidsSupported]} Lid, no tabs
-      - unless @settings[:lidsSupported]
-        %small.soon Lids need laser-cutter 2.0.1 or newer.
+          %option{value: 'back'} Lid, tabs along the back
+          %option{value: 'plain'} Lid, no tabs
+      -# Not sent: an upright box leaves the slope fields disabled, so the form leaves them out.
+      %label.pick
+        %span.sr Front of the box
+        %select{data: {generator_target: 'shape', action: 'change->generator#reshape'}}
+          %option{value: 'upright'} Upright front
+          %option{value: 'sloped'} Front slopes back
       %button.more{type: 'button', data: {action: 'generator#openSettings'}} Kerf, page, margins…
+
+    - { width: 5, height: 3, depth: 4 }.each do |name, value|
+      .field{data: {key: name}}
+        %label{for: "box_#{name}", data: {action: 'pointerdown->generator#scrub'}}
+          = name.to_s.capitalize
+          %i drag, or ↑↓ keys
+        .num
+          %input{id: "box_#{name}", name: "box[#{name}]", value: value, inputmode: 'decimal', required: true,
+                 data: {generator_target: 'number', action: 'input->generator#edit focus->generator#focus blur->generator#blur keydown->generator#nudge'}}
+          %span{data: {generator_target: 'unit'}} in
+        - if name == :width
+          -# On a phone the cell is too narrow for the whole label, so it says just "Reset".
+          -# Reset asks first, in a small popup beside it. No, Escape or a click elsewhere puts it away.
+          .reset{data: {action: 'keydown.esc->generator#keep click@window->generator#dismiss'}}
+            %button.more.restart{type: 'button', 'aria-label': 'Reset to defaults', 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
+                                 data: {generator_target: 'restart', action: 'generator#ask'}}
+              Reset
+              %span.wide to defaults
+            .confirm{role: 'dialog', 'aria-label': 'Reset to defaults?', hidden: true, data: {generator_target: 'confirm'}}
+              %span Reset to defaults?
+              %button.more.yes{type: 'button', data: {action: 'generator#restart'}} Yes
+              %button.more.no{type: 'button', data: {action: 'generator#keep'}} No
+
+    .field.thickness{data: {key: 'thickness'}}
+      %label{for: 'box_thickness', data: {action: 'pointerdown->generator#scrub'}}
+        Material thickness
+        %i drag, or ↑↓ keys
+      .num
+        %input#box_thickness{name: 'box[thickness]', value: 0.245, inputmode: 'decimal', required: true,
+                             data: {generator_target: 'number', action: 'input->generator#edit focus->generator#focus blur->generator#blur keydown->generator#nudge'}}
+        %span{data: {generator_target: 'unit'}} in
+      .chips{data: {generator_target: 'chips', action: 'click->generator#stock'}}
+
+    .field.notch{data: {key: 'notch'}}
+      %label{for: 'box_notch', data: {action: 'pointerdown->generator#scrub'}}
+        Notch length
+        %i drag, or ↑↓ keys
+      .num
+        %input#box_notch{name: 'box[notch]', inputmode: 'decimal', placeholder: 'auto',
+                         data: {generator_target: 'optional', action: 'input->generator#edit focus->generator#focus blur->generator#blur keydown->generator#nudge'}}
+        %span{data: {generator_target: 'unit'}} in
+      %small.range{data: {generator_target: 'range'}}
+
+    .sloped{hidden: true, data: {generator_target: 'sloped'}}
+      .field{data: {key: 'slope'}}
+        %label{for: 'box_slope', data: {action: 'pointerdown->generator#scrub'}}
+          Slope
+          %i drag, or ↑↓ keys
+        .num
+          %input#box_slope{name: 'box[slope]', inputmode: 'decimal', disabled: true,
+                           data: {generator_target: 'slope', action: 'input->generator#edit focus->generator#focus blur->generator#blur keydown->generator#nudge'}}
+          %span °
+      .field{data: {key: 'front_height'}}
+        %label{for: 'box_front_height', data: {action: 'pointerdown->generator#scrub'}}
+          Front height
+          %i drag, or ↑↓ keys
+        .num
+          %input#box_front_height{name: 'box[front_height]', inputmode: 'decimal', disabled: true,
+                                  data: {generator_target: 'frontHeight', action: 'input->generator#edit focus->generator#focus blur->generator#blur keydown->generator#nudge'}}
+          %span{data: {generator_target: 'unit'}} in
+      %p.note
+        The front rises to the front height, then slopes back at this angle above horizontal until it meets the top.
+        Zero starts the slope at the bottom. Seven panels; the lid can be notched in or lie on top.
 
     %button.go{type: 'submit', data: {generator_target: 'go'}}
       Generate

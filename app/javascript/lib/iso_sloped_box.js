@@ -83,7 +83,8 @@ export function isoSlopedBox(box, profile, tabCount) {
 
   if (open) {
     // The opening the tilted panel leaves, then the panel, lifted along its
-    // own normal, a slab one thickness deep.
+    // own normal, a slab one thickness deep. A plain lid lies on the side
+    // walls, so it has no tabs, and neither has the sloped edge under it.
     shape("inside floor", slope, [[0, 0], [W, 0], [W, S], [0, S]])
     const lift = Math.max(0.35 * H, 0.18 * unit)
     const up = [0, sin * lift, cos * lift]
@@ -91,7 +92,6 @@ export function isoSlopedBox(box, profile, tabCount) {
     const edge = lifted.o.map((c, i) => c + slope.v[i] * start) // the low edge of the lifted panel
     rect("face left", face(edge, [1, 0, 0], [0, -sin, -cos]), W, t)
     shape("face tilted", lifted, [[0, start], [W, start], [W, start + tilted], [0, start + tilted]])
-    fingers(lifted, [W, start], [0, 1], [-1, 0], tilted, 0)
   } else {
     rect("face tilted", slope, W, S)
     fingers(slope, [W, start], [0, 1], [-1, 0], tilted, 0)

@@ -140,6 +140,20 @@ RSpec.describe 'Boxes' do
       expect(response.body).to include('<svg')
     end
 
+    it 'sends a box whose front slopes back' do
+      get '/box/download.pdf', params: { box: box.merge(slope: 45, front_height: 1) }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['Content-Disposition']).to include('makeabox-5x3x4in-0.245t-45deg.pdf')
+    end
+
+    it 'refuses a sloped box that cannot be drawn' do
+      get '/box/download.pdf', params: { box: box.merge(slope: 45, front_height: 1, lid: 'back') }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to eq 'A sloped box cannot have the lid with tabs along the back.'
+    end
+
     it 'has nothing for a format it does not make' do
       get '/box/download.dxf', params: { box: box }
 
