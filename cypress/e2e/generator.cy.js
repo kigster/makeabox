@@ -107,6 +107,16 @@ describe("making a box", () => {
     field("width").should("have.value", "7")
   })
 
+  it("closes the reset popup when focus moves on, and names it as an alert dialog", () => {
+    cy.contains(".field button", "Reset to defaults").should("have.attr", "aria-controls", "reset-confirm").click()
+    cy.get("#reset-confirm").should("be.visible").and("have.attr", "role", "alertdialog")
+    cy.contains("#reset-confirm button", "Yes").focus()
+    cy.get("#reset-confirm").should("be.visible") // moving within the popup keeps it open
+    field("height").focus()
+    cy.get("#reset-confirm").should("not.be.visible")
+    cy.contains(".field button", "Reset to defaults").should("have.attr", "aria-expanded", "false")
+  })
+
   it("reads a decimal comma, and converts it", () => {
     field("thickness").clear().type("0,25")
     cy.get(".hint").should("be.empty")

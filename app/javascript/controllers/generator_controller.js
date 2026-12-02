@@ -225,6 +225,12 @@ export default class extends Controller {
     if (!this.confirmTarget.hidden && !event.target.closest(".reset")) this.confirming(false)
   }
 
+  // Tabbing out of Reset and its popup closes the popup. A click that moves no
+  // focus (Safari) has no relatedTarget, and dismiss() handles it instead.
+  leave(event) {
+    if (!this.confirmTarget.hidden && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) this.confirming(false)
+  }
+
   // Opens or closes the popup. Open, No has the focus, so a stray Enter keeps the box.
   confirming(open) {
     this.confirmTarget.hidden = !open
