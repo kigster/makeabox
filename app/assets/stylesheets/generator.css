@@ -107,11 +107,7 @@
 .seg span { display: block; padding: 3px 14px; font-size: 14px; border-radius: 99px; color: var(--soft); cursor: pointer; }
 .seg input:checked + span { background: var(--ink); color: var(--panel); }
 .seg input:focus-visible + span { outline: 2px solid var(--amber); outline-offset: 2px; }
-/* Our own arrow, in 26px of padding kept for it: the native one takes no room on Linux, so the longest option ran under it. */
-.pick select {
-  appearance: none; padding: 4px 26px 4px 10px; max-width: 100%;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c3cbd3' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center / 10px 6px;
-}
+.pick select { padding: 4px 10px; max-width: 100%; }
 /* The column is as wide as its longest option; both dropdowns fill it, so they line up. */
 .side .pick { justify-self: stretch; }
 .side .pick select { width: 100%; }

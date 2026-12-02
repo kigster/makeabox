@@ -360,11 +360,18 @@ describe("making a box", () => {
 
   it("puts the units, the lid and the front first, wide enough for every option", () => {
     // The widest option's text, in the select's own font, plus its padding and arrow.
+    // Measured in the app's document: the spec's own document has not loaded the
+    // app's web font, so it measures a fallback that is wider on Linux.
     const fits = ($select) => {
-      const select = $select[0], style = getComputedStyle(select)
-      const context = document.createElement("canvas").getContext("2d")
-      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-      const widest = Math.max(...[...select.options].map((option) => context.measureText(option.textContent).width))
+      const select = $select[0], page = select.ownerDocument, style = page.defaultView.getComputedStyle(select)
+      const probe = page.createElement("span")
+      Object.assign(probe.style, { position: "absolute", visibility: "hidden", whiteSpace: "pre", font: style.font, fontStretch: style.fontStretch })
+      page.body.append(probe)
+      const widest = Math.max(...[...select.options].map((option) => {
+        probe.textContent = option.textContent
+        return probe.getBoundingClientRect().width
+      }))
+      probe.remove()
       expect(select.getBoundingClientRect().width, select.options[0].textContent).to.be.at.least(widest + parseFloat(style.paddingLeft) + 16)
     }
     for (const width of [1440, 1000]) {

@@ -146,7 +146,7 @@ describe("isoSlopedBox", () => {
 })
 
 describe("slopeProblem", () => {
-  const box = { height: 3, depth: 5, slope: 45, frontHeight: 1, lid: "full", unit: "in" }
+  const box = { height: 3, depth: 5, thickness: 0.125, slope: 45, frontHeight: 1, lid: "full", unit: "in" }
 
   it("passes a box that can be drawn, from a front of zero too", () => {
     expect(slopeProblem(box)).to.eq("")
@@ -162,5 +162,12 @@ describe("slopeProblem", () => {
     expect(slopeProblem({ ...box, slope: 20 })).to.eq(
       "At 20° the slope runs 5.49 in back, deeper than the box. Make the slope steeper, the front taller, or the box deeper."
     )
+  })
+
+  // The same box BoxRequest refuses: the strips cut the sloped panel short until nothing is left.
+  it("refuses a slope that leaves nothing of the sloped panel", () => {
+    const tight = { ...box, depth: 4, thickness: 0.245, frontHeight: 2.75 }
+    expect(slopeProblem(tight)).to.eq("At 45° from a front of 2.75 in, nothing is left of the sloped panel in this material. Make the front lower.")
+    expect(slopeProblem({ ...tight, frontHeight: 2 })).to.eq("")
   })
 })

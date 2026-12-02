@@ -222,10 +222,25 @@ class BoxRequest
     return errors << 'Front height has to be lower than the height of the box.' if front >= number(:height)
     return errors << 'A sloped box cannot have the lid with tabs along the back.' if SLOPED_LIDS.exclude?(lid)
 
-    run = (number(:height) - front) / Math.tan(slope * Math::PI / 180)
-    return if run <= number(:depth) + 1e-6
+    angle = slope * Math::PI / 180
+    run = (number(:height) - front) / Math.tan(angle)
+    if run > number(:depth) + 1e-6
+      return errors << "At #{trim(slope.round(2))}° the slope runs #{trim(run.round(2))} #{units} back, deeper than the box. " \
+                       'Make the slope steeper, the front taller, or the box deeper.'
+    end
+    return if tilted_length(angle, run, front) > 1e-6
 
-    errors << "At #{trim(slope)}° the slope runs #{trim(run.round(2))} #{units} back, deeper than the box. " \
-              'Make the slope steeper, the front taller, or the box deeper.'
+    errors << "At #{trim(slope.round(2))}° from a front of #{trim(front.round(2))} #{units}, " \
+              'nothing is left of the sloped panel in this material. Make the front lower.'
+  end
+
+  # The sloped panel's length once the strips at its ends have cut it short,
+  # as laser-cutter's Sloped::Profile#tilted_length works it out.
+  def tilted_length(angle, run, front)
+    thickness = number(:thickness)
+    top_depth = number(:depth) - run
+    front_cut = front.positive? ? thickness * Math.tan(angle) : 0.0
+    top_cut = top_depth > 1e-6 ? thickness / Math.tan(angle) : 0.0
+    Math.hypot(run, number(:height) - front) - front_cut - top_cut
   end
 end

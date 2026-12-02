@@ -48,6 +48,27 @@ RSpec.describe BoxRequest do
     ]
   end
 
+  it 'rounds the angle it names to two places' do
+    expect(errors_for('slope' => '20.12345').first).to start_with 'At 20.12° the slope runs'
+  end
+
+  # The strips cut the sloped panel short at both ends; laser-cutter refuses a panel with nothing left.
+  describe 'a slope that leaves nothing of the sloped panel' do
+    let(:tight) { { 'height' => '3', 'depth' => '4', 'thickness' => '0.245', 'slope' => '45', 'front_height' => '2.75' } }
+
+    it 'is refused, and a lower front is not' do
+      expect(errors_for(tight)).to eq [
+        'At 45° from a front of 2.75 in, nothing is left of the sloped panel in this material. Make the front lower.'
+      ]
+      expect(errors_for(tight.merge('front_height' => '2'))).to be_empty
+    end
+
+    it 'is what laser-cutter refuses too' do
+      expect { Laser::Cutter::Sloped::Profile.new(depth: 4, height: 3, front_height: 2.75, slope: 45, thickness: 0.245) }
+        .to raise_error(Laser::Cutter::InvalidOption, /no tilted panel/)
+    end
+  end
+
   it 'names the angle in the file name' do
     expect(box.filename('svg')).to eq 'makeabox-4x3x5in-0.125t-45deg.svg'
   end

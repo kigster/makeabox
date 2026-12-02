@@ -111,7 +111,7 @@ export default class extends Controller {
 
   slopeProblem() {
     if (!this.sloped) return ""
-    return slopeProblem({ height: this.number("height"), depth: this.number("depth"), slope: parse(this.fields.slope),
+    return slopeProblem({ height: this.number("height"), depth: this.number("depth"), thickness: this.number("thickness"), slope: parse(this.fields.slope),
                           frontHeight: parse(this.fields.front_height), lid: this.lidTarget.value, unit: this.unit })
   }
 

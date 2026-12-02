@@ -49,14 +49,19 @@ export function slopedProfile({ depth: D, height: H, frontHeight: Hf, slope, thi
 
 // Why a sloped box cannot be drawn, in the words BoxRequest#check_slope uses;
 // "" when it can. slope and frontHeight may be NaN for a blank or bad field.
-// { height, depth, slope, frontHeight, lid, unit }
-export function slopeProblem({ height, depth, slope, frontHeight, lid, unit }) {
+// { height, depth, thickness, slope, frontHeight, lid, unit }
+export function slopeProblem({ height, depth, thickness, slope, frontHeight, lid, unit }) {
   if (!(slope > 0 && slope < 90)) return "Slope needs an angle above 0 and below 90 degrees."
   if (!(frontHeight >= 0)) return "Front height needs a number, zero or more."
   if (frontHeight >= height) return "Front height has to be lower than the height of the box."
   if (lid === "back") return "A sloped box cannot have the lid with tabs along the back."
-  const run = (height - frontHeight) / Math.tan((slope * Math.PI) / 180)
-  if (run <= depth + PRECISION) return ""
   const round = (value) => Number(value.toFixed(2))
-  return `At ${round(slope)}° the slope runs ${round(run)} ${unit} back, deeper than the box. Make the slope steeper, the front taller, or the box deeper.`
+  const run = (height - frontHeight) / Math.tan((slope * Math.PI) / 180)
+  if (run > depth + PRECISION) {
+    return `At ${round(slope)}° the slope runs ${round(run)} ${unit} back, deeper than the box. Make the slope steeper, the front taller, or the box deeper.`
+  }
+  // The strips cut the sloped panel short at both ends; laser-cutter refuses one with nothing left.
+  const profile = slopedProfile({ depth, height, frontHeight, slope, thickness })
+  if (profile && profile.lengths.tilted > PRECISION) return ""
+  return `At ${round(slope)}° from a front of ${round(frontHeight)} ${unit}, nothing is left of the sloped panel in this material. Make the front lower.`
 }
