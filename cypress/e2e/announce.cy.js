@@ -26,11 +26,14 @@ describe("the release banner", () => {
   for (const [width, height] of [[1000, 800], [390, 844]]) {
     it(`sits above the heading, lined up with it, at ${width}px`, () => {
       cy.viewport(width, height)
-      // Measure once it has landed: transform settles to none when the slide-in ends.
-      banner().should("have.class", "in").should("have.css", "position", "relative").and("have.css", "transform", "none")
+      // Where the layout puts it: the slide-in and the bob only move it visually, so measure with them off.
+      banner().should("have.class", "in").should("have.css", "position", "relative")
       cy.get(".hero h1").then(($h1) => {
         const heading = $h1[0].getBoundingClientRect()
-        const box = Cypress.$("aside.announce")[0].getBoundingClientRect()
+        const el = Cypress.$("aside.announce")[0]
+        el.style.transition = el.style.animation = "none"
+        el.style.transform = el.style.translate = "none"
+        const box = el.getBoundingClientRect()
         expect(box.bottom).to.be.at.most(heading.top)
         expect(Math.abs(box.left - heading.left)).to.be.lessThan(2)
       })
