@@ -28,6 +28,13 @@ RSpec.describe 'Home page' do
     expect(response.body).to include('Kerf matters most', 'The default, 0.026 in (0.66 mm)')
   end
 
+  it 'announces the release with sloped sides, hidden until the script shows it' do
+    expect(response.body).to include(
+      '<aside aria-label="New in version 5.0" class="announce" data-announce-key-value="makeabox:announce:5.0" data-controller="announce" hidden>',
+      '<b>Sloped sides.</b>', 'data-action="announce#try"', 'data-action="announce#dismiss"'
+    )
+  end
+
   it 'puts the particle canvas behind the page' do
     expect(response.body).to include('<canvas aria-hidden="true" class="sparks" data-controller="particles">')
   end

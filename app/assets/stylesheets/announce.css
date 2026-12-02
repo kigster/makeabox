@@ -1,0 +1,86 @@
+/* The release banner: a strip of birch plywood that floats out from under the
+   header. Its left end is cut on a slope, like the front of the box it announces. */
+.announce {
+  --slope: 26px;
+  position: fixed; z-index: 2; /* under the header, which it slides out of, and under the panels */
+  top: calc(var(--header) + 12px); left: 50%;
+  display: flex; align-items: center; gap: 14px;
+  max-width: min(640px, calc(100vw - 2 * var(--gutter)));
+  padding: 10px 12px 10px calc(var(--slope) + 10px);
+  color: var(--char);
+  background:
+    repeating-linear-gradient(97deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, var(--birch-light), var(--birch) 60%, var(--birch-dark));
+  clip-path: polygon(var(--slope) 0, 100% 0, 100% 100%, 0 100%);
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.45));
+  opacity: 0;
+  transform: translate(-50%, -28px);
+  transition: opacity 0.5s ease-out, transform 0.7s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.announce[hidden] { display: none; }
+.announce.in { opacity: 1; transform: translate(-50%, 0); transition-delay: 0.6s; }
+.announce.out { opacity: 0; transform: translate(-50%, -28px); transition-duration: 0.3s; transition-delay: 0s; }
+
+/* Once it has landed it keeps bobbing gently, as if it hung in the air. */
+.announce.in { animation: bob 4.2s ease-in-out 1.4s infinite; }
+@keyframes bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
+}
+
+/* The burnt edge along the slope, where the laser cut it. */
+.announce::before {
+  content: ""; position: absolute; inset: 0;
+  clip-path: polygon(var(--slope) 0, calc(var(--slope) + 3px) 0, 3px 100%, 0 100%);
+  background: var(--char); opacity: 0.85;
+}
+
+/* The little side view is drawn by the beam, then the sloped front glows. */
+.announce .sketch { flex: none; overflow: visible; }
+.announce .trace {
+  fill: none; stroke: var(--char); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round;
+  stroke-dasharray: 100; stroke-dashoffset: 100;
+}
+.announce.in .trace { animation: trace 1.1s ease-in-out 1s forwards; }
+.announce.in .slope { stroke: var(--beam); animation: trace 0.5s ease-out 2.1s forwards, glow 2.4s ease-in-out 2.6s infinite; }
+@keyframes trace { to { stroke-dashoffset: 0; } }
+@keyframes glow {
+  0%, 100% { filter: drop-shadow(0 0 1px var(--beam)); }
+  50% { filter: drop-shadow(0 0 4px var(--amber)); }
+}
+
+.announce .words { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.announce .release {
+  flex: none; font: 600 24px/1 "Barlow Condensed", "Archivo", sans-serif; letter-spacing: 0.02em;
+  color: var(--beam); text-shadow: 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.announce .release .v { font-size: 0.7em; margin-right: 1px; }
+.announce .line { font-size: 15px; line-height: 1.3; }
+.announce .line b { font-weight: 750; }
+
+.announce button { flex: none; cursor: pointer; border: 0; }
+.announce .try {
+  padding: 7px 14px; border-radius: 3px;
+  font: 600 16px/1 "Barlow Condensed", "Archivo", sans-serif; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--ink); background: var(--char);
+}
+.announce .try:hover { background: var(--beam); }
+.announce .close {
+  width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  font-size: 22px; line-height: 1; color: var(--char); background: transparent;
+}
+.announce .close:hover { background: rgb(61 38 20 / 0.12); }
+.announce :focus-visible { outline-color: var(--char); }
+
+@media (max-width: 640px) {
+  .announce { --slope: 18px; gap: 10px; width: calc(100vw - 2 * var(--gutter)); }
+  .announce .sketch { display: none; }
+  .announce .words { flex-direction: column; gap: 2px; }
+  .announce .line { font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .announce, .announce.in, .announce.out { transition: opacity 0.2s; transform: translate(-50%, 0); animation: none; }
+  .announce .trace { stroke-dashoffset: 0; animation: none !important; }
+  .announce .slope { stroke: var(--beam); }
+}
