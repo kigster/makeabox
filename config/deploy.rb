@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 set :application, 'makeabox'
-set :user, 'ubuntu'
+set :user, 'kig'
 
 set :ssh_options, {
   auth_methods:  %w[publickey],

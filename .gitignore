@@ -36,3 +36,4 @@ results/
 vendor/bundle
 .terragrunt-cache
 .terraform
+/.lavish
