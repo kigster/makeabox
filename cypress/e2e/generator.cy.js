@@ -438,7 +438,7 @@ describe("making a box", () => {
 
     field("slope").clear().type("20")
     cy.get(".hint").should("contain", "deeper than the box")
-      .and("have.css", "background-color", "rgb(255, 32, 32)")
+      .and("have.css", "background-color", "rgb(208, 0, 0)")
       .and("have.css", "color", "rgb(255, 255, 255)")
       .and("have.css", "font-weight", "700")
     cy.screenshot("hint", { capture: "viewport" })
