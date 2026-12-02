@@ -9,7 +9,7 @@ container  = !ENV['RAILS_LOG_TO_STDOUT'].to_s.empty? # plain Ruby: Puma reads th
 
 tag 'puma-makeabox'
 log_requests true
-on_restart { puts 'restarting' }
+before_restart { puts 'restarting' }
 worker_timeout 30
 pidfile 'tmp/pids/puma.pid'
 

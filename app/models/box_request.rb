@@ -16,7 +16,13 @@ class BoxRequest
   # 'plain' is a rectangle that lies on top. The last two lift off.log
   LIDS = %w[full back plain].freeze
 
-  LABELS = { notch: 'Notch length' }.freeze
+  # A front that slopes back: the angle above horizontal, in degrees, and the
+  # inside height of the front where the slope begins. Both blank is the
+  # upright box. A sloped box cannot have the lid with tabs along the back.
+  SLOPED       = %i[slope front_height].freeze
+  SLOPED_LIDS  = %w[full plain].freeze
+
+  LABELS = { notch: 'Notch length', front_height: 'Front height' }.freeze
 
   # The narrowest notch worth cutting, per unit. The widest is a third of the
   # shortest side. On a box too small for both, the narrowest drops to half
@@ -34,12 +40,6 @@ class BoxRequest
   KERF_DEFAULT = { 'in' => 0.026, 'mm' => 0.66 }.freeze
 
   class << self
-    # laser-cutter 2.0.0 draws only the full lid. Releases that draw the
-    # others say so with Laser::Cutter::Box::LIDS.
-    def lids_supported?
-      Laser::Cutter::Box.const_defined?(:LIDS)
-    end
-
     # @return [Hash] what the gem fills in when a field is left blank, per unit
     def defaults
       gem_defaults = Laser::Cutter::Configuration.defaults
@@ -70,6 +70,7 @@ class BoxRequest
     check_notch if errors.empty?
     check_notch_count if errors.empty?
     check_choices
+    check_slope if errors.empty?
     errors.empty?
   end
 
@@ -81,10 +82,16 @@ class BoxRequest
     LIDS.include?(@params[:lid]) ? @params[:lid] : LIDS.first
   end
 
+  # @return [Boolean] whether the form asks for a front that slopes back
+  def sloped?
+    SLOPED.any? { |key| @params[key].present? }
+  end
+
   # @return [String] a file name that says which box is inside
   def filename(format)
     size = DIMENSIONS.first(3).map { |key| trim(number(key)) }.join('x')
-    "makeabox-#{size}#{units}-#{trim(number(:thickness))}t.#{format}"
+    slope = sloped? ? "-#{trim(number(:slope))}deg" : ''
+    "makeabox-#{size}#{units}-#{trim(number(:thickness))}t#{slope}.#{format}"
   end
 
   # Draws the box and returns the file's bytes. Yields the number of lines
@@ -109,7 +116,8 @@ class BoxRequest
     (DIMENSIONS + OPTIONAL).each { |key| options[key] = number(key) if number(key) }
     options[:kerf] ||= KERF_DEFAULT.fetch(units)
     options[:page_size] = @params[:page_size] if @params[:page_size].present?
-    options[:lid] = lid if self.class.lids_supported? && lid != LIDS.first
+    options[:lid] = lid if lid != LIDS.first
+    SLOPED.each { |key| options[key] = number(key) } if sloped?
     Laser::Cutter::Configuration.new(options).tap(&:validate!)
   end
 
@@ -202,6 +210,37 @@ class BoxRequest
     end
     size = @params[:page_size]
     errors << "#{size} is not a page size we know." if size.present? && !Laser::Cutter::PageManager::SIZES.key?(size)
-    errors << 'This lid needs laser-cutter 2.0.1 or newer.' if lid != LIDS.first && !self.class.lids_supported?
+  end
+
+  # The same rules laser-cutter's Sloped::Request applies, said in the form's words.
+  def check_slope
+    return unless sloped?
+
+    slope, front = SLOPED.map { |key| number(key) }
+    return errors << 'Slope needs an angle above 0 and below 90 degrees.' unless slope&.positive? && slope < 90
+    return errors << 'Front height needs a number, zero or more.' unless front&.finite? && !front.negative?
+    return errors << 'Front height has to be lower than the height of the box.' if front >= number(:height)
+    return errors << 'A sloped box cannot have the lid with tabs along the back.' if SLOPED_LIDS.exclude?(lid)
+
+    angle = slope * Math::PI / 180
+    run = (number(:height) - front) / Math.tan(angle)
+    if run > number(:depth) + 1e-6
+      return errors << "At #{trim(slope.round(2))}° the slope runs #{trim(run.round(2))} #{units} back, deeper than the box. " \
+                       'Make the slope steeper, the front taller, or the box deeper.'
+    end
+    return if tilted_length(angle, run, front) > 1e-6
+
+    errors << "At #{trim(slope.round(2))}° from a front of #{trim(front.round(2))} #{units}, " \
+              'nothing is left of the sloped panel in this material. Make the front lower.'
+  end
+
+  # The sloped panel's length once the strips at its ends have cut it short,
+  # as laser-cutter's Sloped::Profile#tilted_length works it out.
+  def tilted_length(angle, run, front)
+    thickness = number(:thickness)
+    top_depth = number(:depth) - run
+    front_cut = front.positive? ? thickness * Math.tan(angle) : 0.0
+    top_cut = top_depth > 1e-6 ? thickness / Math.tan(angle) : 0.0
+    Math.hypot(run, number(:height) - front) - front_cut - top_cut
   end
 end

@@ -75,15 +75,36 @@ describe("making a box", () => {
     })
   })
 
-  it("resets the box to 5 × 4 × 3 in of 1/8 in material with the default kerf", () => {
+  it("resets to a closed, upright 5 × 4 × 3 in box of 1/4 in material with the default kerf", () => {
     cy.contains(".seg span", "mm").click()
     field("width").clear().type("300")
     field("thickness").clear().type("6")
+    field("lid").select("plain")
+    cy.get('[data-generator-target="shape"]').select("sloped")
+    cy.get(".sloped").should("be.visible")
     cy.contains(".field button", "Reset to defaults").click()
+    cy.contains(".reset .confirm button", "Yes").click()
 
+    cy.get(".reset .confirm").should("not.be.visible")
     cy.get('[name="box[units]"][value="in"]').should("be.checked")
-    for (const [name, value] of [["width", "5"], ["height", "4"], ["depth", "3"], ["thickness", "0.125"], ["kerf", "0.026"]]) field(name).should("have.value", value)
+    for (const [name, value] of [["width", "5"], ["height", "4"], ["depth", "3"], ["thickness", "0.25"], ["kerf", "0.026"]]) field(name).should("have.value", value)
+    field("lid").should("have.value", "full")
+    cy.get('[data-generator-target="shape"]').should("have.value", "upright")
+    cy.get(".sloped").should("not.be.visible")
+    cy.get(".stage svg polygon.tilted").should("not.exist")
     cy.get(".stage svg text").should("contain", "5 in").and("contain", "4 in").and("contain", "3 in")
+  })
+
+  it("keeps the box when the reset is answered No, or with Escape", () => {
+    field("width").clear().type("7")
+    cy.contains(".field button", "Reset to defaults").click()
+    cy.get(".reset .confirm").should("be.visible").and("contain", "Reset to defaults?")
+    cy.contains(".reset .confirm button", "No").should("be.focused").click()
+    cy.get(".reset .confirm").should("not.be.visible")
+    cy.contains(".field button", "Reset to defaults").should("be.focused").click()
+    cy.focused().type("{esc}")
+    cy.get(".reset .confirm").should("not.be.visible")
+    field("width").should("have.value", "7")
   })
 
   it("reads a decimal comma, and converts it", () => {
@@ -337,6 +358,128 @@ describe("making a box", () => {
     })
   })
 
+  it("puts the units, the lid and the front first, wide enough for every option", () => {
+    // The widest option's text, in the select's own font, plus its padding and arrow.
+    // Measured in the app's document: the spec's own document has not loaded the
+    // app's web font, so it measures a fallback that is wider on Linux.
+    const fits = ($select) => {
+      const select = $select[0], page = select.ownerDocument, style = page.defaultView.getComputedStyle(select)
+      const probe = page.createElement("span")
+      Object.assign(probe.style, { position: "absolute", visibility: "hidden", whiteSpace: "pre", font: style.font, fontStretch: style.fontStretch })
+      page.body.append(probe)
+      const widest = Math.max(...[...select.options].map((option) => {
+        probe.textContent = option.textContent
+        return probe.getBoundingClientRect().width
+      }))
+      probe.remove()
+      expect(select.getBoundingClientRect().width, select.options[0].textContent).to.be.at.least(widest + parseFloat(style.paddingLeft) + 16)
+    }
+    for (const width of [1440, 1000]) {
+      cy.viewport(width, 900)
+      cy.get(".side").then(($side) => cy.get(".field[data-key='width']").should(($width) => {
+        expect($side[0].getBoundingClientRect().right).to.be.at.most($width[0].getBoundingClientRect().left + 1)
+      }))
+      cy.get(".side select").each(($select) => cy.wrap($select).should(fits))
+      cy.get("body").should(($body) => expect($body[0].scrollWidth).to.be.at.most(width))
+    }
+    cy.viewport(1440, 900)
+    cy.screenshot("choices-first", { capture: "viewport" })
+  })
+
+  it("lines the choices up beside the units pill when they sit above the measurements", () => {
+    const middle = (el) => { const box = el.getBoundingClientRect(); return Math.round(box.top + box.height / 2) }
+    cy.viewport(800, 900)
+    cy.get(".side .seg").then(($seg) => {
+      cy.get(".side select").each(($select) => expect(Math.abs(middle($select[0]) - middle($seg[0]))).to.be.at.most(4))
+    })
+    cy.get(".side").then(($side) => cy.get("#box_width").should(($width) => {
+      expect($side[0].getBoundingClientRect().bottom).to.be.at.most($width[0].getBoundingClientRect().top)
+    }))
+    cy.get(".side").scrollIntoView()
+    cy.screenshot("choices-tablet", { capture: "viewport" })
+
+    cy.viewport(390, 844)
+    cy.get("body").should(($body) => expect($body[0].scrollWidth).to.be.at.most(390))
+    cy.get(".side").scrollIntoView()
+    cy.screenshot("choices-phone", { capture: "viewport" })
+  })
+
+  it("changes a number by dragging its label right or up, and back left or down", () => {
+    const drag = (moves) => {
+      cy.get('label[for="box_width"]').then(($label) => {
+        const { left, top } = $label[0].getBoundingClientRect(), start = { clientX: left + 10, clientY: top + 5, pointerId: 1 }
+        cy.wrap($label).trigger("pointerdown", { ...start, button: 0 })
+        for (const [dx, dy] of moves) cy.wrap($label).trigger("pointermove", { clientX: start.clientX + dx, clientY: start.clientY + dy, pointerId: 1 })
+        cy.wrap($label).trigger("pointerup", { pointerId: 1 })
+      })
+    }
+    cy.get('label[for="box_width"] i').should("have.text", "drag, or ↑↓ keys")
+    drag([[24, 0]]) // four steps of 0.25 in to the right
+    field("width").should("have.value", "6")
+    drag([[0, -24]]) // and four more up
+    field("width").should("have.value", "7")
+    drag([[0, 48]]) // eight down
+    field("width").should("have.value", "5")
+  })
+
+  it("previews and cuts a box whose front slopes back", () => {
+    const shape = () => cy.get('[data-generator-target="shape"]')
+    field("lid").select("back")
+    cy.get(".sloped").should("not.be.visible")
+    field("slope").should("be.disabled")
+
+    shape().select("sloped")
+    cy.get(".sloped").should("be.visible")
+    field("slope").should("have.value", "45")
+    field("front_height").should("have.value", "1.2")
+    field("lid").should("have.value", "full").find('option[value="back"]').should("be.disabled")
+    cy.get(".stage svg polygon.tilted").should("have.length", 1)
+    cy.get(".stage svg .dim text").should("contain", "45°")
+
+    field("slope").clear().type("20")
+    cy.get(".hint").should("contain", "deeper than the box")
+      .and("have.css", "background-color", "rgb(255, 32, 32)")
+      .and("have.css", "color", "rgb(255, 255, 255)")
+      .and("have.css", "font-weight", "700")
+    cy.screenshot("hint", { capture: "viewport" })
+    cy.get(".go").should("be.disabled")
+    field("slope").clear().type("60")
+    cy.get(".hint").should("be.empty")
+
+    cy.get(".go").click()
+    cy.contains("dialog.cut dd", "1.2 in, sloping back at 60°")
+    cy.contains("dialog.cut .progress", "Ready", { timeout: 10000 })
+    cy.screenshot("sloped", { capture: "viewport" })
+    cy.get("dialog.cut button.x").click()
+
+    // An upright box sends no slope at all.
+    shape().select("upright")
+    cy.get(".stage svg polygon.tilted").should("not.exist")
+    cy.request(`/box/download.svg?box[width]=5&box[height]=3&box[depth]=4&box[thickness]=0.245&box[slope]=60&box[front_height]=1.2`)
+      .its("headers.content-disposition").should("contain", "makeabox-5x3x4in-0.245t-60deg.svg")
+  })
+
+  it("lays the slope fields out on a phone", () => {
+    cy.viewport(390, 844)
+    cy.get('[data-generator-target="shape"]').select("sloped")
+    const top = (name) => field(name).then(($input) => Math.round($input[0].getBoundingClientRect().top))
+    // Thickness, slope, front height and notch share a row, and Generate comes after them.
+    top("slope").then((row) => {
+      for (const name of ["thickness", "front_height", "notch"]) top(name).should("eq", row)
+      cy.get(".go").should(($go) => expect($go[0].getBoundingClientRect().top).to.be.greaterThan(row))
+    })
+    cy.get(".stage svg polygon.tilted").should("have.length", 1)
+    cy.get("body").should(($body) => expect($body[0].scrollWidth).to.be.at.most(390))
+    field("front_height").clear().type("3")
+    cy.get(".hint").should("have.text", "Front height has to be lower than the height of the box.").and("be.visible")
+    cy.get("body").should(($body) => expect($body[0].scrollWidth).to.be.at.most(390))
+    cy.get(".hint").scrollIntoView()
+    cy.screenshot("phone-hint", { capture: "viewport" })
+    field("front_height").clear().type("1.2")
+    cy.get(".sloped").scrollIntoView()
+    cy.screenshot("phone-sloped", { capture: "viewport" })
+  })
+
   it("shortens the heading on a phone", () => {
     cy.get(".hero h1").should("contain.text", "Fully symmetric enclosure boxes")
     cy.get(".hero h1 .short").should("not.be.visible")
@@ -356,8 +499,8 @@ describe("making a box", () => {
       top("notch").should("be.greaterThan", first)
     })
     cy.get("body").should(($body) => expect($body[0].scrollWidth).to.be.at.most(390))
-    // A slim Generate bar sits above the controls.
-    cy.get(".go").then(($go) => cy.get("#box_width").should(($width) => expect($go[0].getBoundingClientRect().bottom).to.be.lessThan($width[0].getBoundingClientRect().top)))
+    // A slim Generate bar sits under the controls.
+    cy.get(".go").then(($go) => cy.get("#box_notch").should(($notch) => expect($go[0].getBoundingClientRect().top).to.be.greaterThan($notch[0].getBoundingClientRect().bottom)))
     cy.get(".go small").should("not.be.visible")
     cy.screenshot("phone", { capture: "viewport" })
   })

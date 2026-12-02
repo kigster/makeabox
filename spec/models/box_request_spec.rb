@@ -57,16 +57,7 @@ RSpec.describe BoxRequest do
     context 'with a lid' do
       let(:params) { super().merge('lid' => 'plain') }
 
-      it 'is refused while the installed laser-cutter cannot draw lids' do
-        allow(described_class).to receive(:lids_supported?).and_return(false)
-        expect(box).not_to be_valid
-        expect(box.errors).to eq ['This lid needs laser-cutter 2.0.1 or newer.']
-      end
-
-      it 'is accepted once it can' do
-        allow(described_class).to receive(:lids_supported?).and_return(true)
-        expect(box).to be_valid
-      end
+      it { is_expected.to be_valid }
     end
   end
 
@@ -173,18 +164,6 @@ RSpec.describe BoxRequest do
     end
   end
 
-  describe '.lids_supported?' do
-    it 'is off for a laser-cutter that only draws the full lid' do
-      hide_const('Laser::Cutter::Box::LIDS')
-      expect(described_class.lids_supported?).to be false
-    end
-
-    it 'is on once laser-cutter lists its lids' do
-      stub_const('Laser::Cutter::Box::LIDS', %i[full back plain])
-      expect(described_class.lids_supported?).to be true
-    end
-  end
-
   describe '#units and #lid' do
     it 'fall back to inches and the full lid for anything unknown' do
       box = described_class.new(params.merge('units' => 'furlongs', 'lid' => 'dome'))
@@ -217,11 +196,6 @@ RSpec.describe BoxRequest do
     it 'passes the optional settings through' do
       box = described_class.new(params.merge('notch' => '0.5', 'page_size' => 'A4', 'page_layout' => 'landscape', 'metadata' => '0'))
       expect(box.configuration('/tmp/box.pdf')).to include(notch: 0.5, page_size: 'A4', page_layout: 'landscape', metadata: false)
-    end
-
-    it 'falls back to the full lid when laser-cutter cannot draw another' do
-      allow(described_class).to receive(:lids_supported?).and_return(false)
-      expect(described_class.new(params.merge('lid' => 'plain')).configuration('/tmp/box.pdf')).to include(lid: 'full')
     end
 
     it 'passes the lid on' do

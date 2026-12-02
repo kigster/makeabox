@@ -12,7 +12,7 @@ class BoxesController < ApplicationController
   # ActionController::Live's own thread, which Rack::Timeout never interrupts.
   RENDER_SECONDS = 20
 
-  PERMITTED = (BoxRequest::DIMENSIONS + BoxRequest::OPTIONAL + %i[units page_size page_layout metadata lid]).freeze
+  PERMITTED = (BoxRequest::DIMENSIONS + BoxRequest::OPTIONAL + BoxRequest::SLOPED + %i[units page_size page_layout metadata lid]).freeze
 
   # Draws the SVG, reporting progress as it goes and sending the drawing last.
   def stream

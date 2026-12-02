@@ -1,5 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { isoBox, tabCount } from "lib/iso_box"
+import { isoSlopedBox } from "lib/iso_sloped_box"
+import { slopedProfile, slopeProblem } from "lib/sloped_profile"
 import { load, trace } from "lib/laser_trace"
 
 const STORAGE_KEY = "makeabox:settings:v1"
@@ -10,7 +12,10 @@ const STOCK = {
   in: [["1/8″", 0.125], ["3/16″", 0.1875], ["1/4″", 0.25]],
   mm: [["3 mm", 3], ["4.5 mm", 4.5], ["6 mm", 6]]
 }
-const STEP = { in: { side: 0.25, thickness: 0.005, notch: 0.05 }, mm: { side: 5, thickness: 0.1, notch: 1 } }
+const STEP = { in: { side: 0.25, thickness: 0.005, notch: 0.05, slope: 1 }, mm: { side: 5, thickness: 0.1, notch: 1, slope: 1 } }
+// A sloped box starts at 45° from a front this share of the height. A sloped
+// box has no lid with tabs along the back (BoxRequest::SLOPED_LIDS).
+const SLOPE_START = { slope: 45, front: 0.4 }
 // The narrowest notch worth cutting. The widest is a third of the shortest
 // side; on a box too small for both, the narrowest is half the widest. Both
 // ends are rounded down to NOTCH_SCALE, exactly as BoxRequest does.
@@ -27,8 +32,8 @@ const KERF_FIT = {
   green: ["About just right", "About just right"]
 }
 const KERF_STEP = { in: 0.0005, mm: 0.01 }
-// What "Reset to defaults" under Width puts back, in inches.
-const STARTING_BOX = { width: 5, height: 4, depth: 3, thickness: 0.125, kerf: 0.026 }
+// What "Reset to defaults" under Width puts back, in inches, with a closed upright box.
+const STARTING_BOX = { width: 5, height: 4, depth: 3, thickness: 0.25, kerf: 0.026 }
 const TRACE_MS = 1500
 
 const clean = (number) => Number(number.toFixed(4))
@@ -49,7 +54,8 @@ const label = (key) => (key === "thickness" ? "Thickness" : key[0].toUpperCase()
 export default class extends Controller {
   static targets = ["preview", "form", "hint", "number", "unit", "chips", "range", "units", "lid", "settings", "optional", "pageSize",
                     "go", "cut", "cutTitle", "cutMaterial", "drawing", "specs", "phase", "count", "bar", "download",
-                    "kerfSlider", "kerfFit", "metadata"]
+                    "kerfSlider", "kerfFit", "metadata", "shape", "sloped", "slope", "frontHeight",
+                    "restart", "confirm"]
   static values = { settings: Object, streamUrl: String, downloadUrl: String, countUrl: String }
 
   connect() {
@@ -88,13 +94,30 @@ export default class extends Controller {
     return query.toString()
   }
 
+  get sloped() {
+    return this.shapeTarget.value === "sloped"
+  }
+
   problem() {
     for (const key of [...SIDES, "thickness"]) if (!(this.number(key) > 0)) return `${label(key)} needs a number above zero.`
     if (this.number("thickness") >= Math.min(...SIDES.map((key) => this.number(key)))) return "Thickness has to be smaller than the shortest side of the box."
+    const slope = this.slopeProblem()
+    if (slope) return slope
     if (this.notchProblem()) return `Notch length has to be between ${this.notchRange().join(" and ")} ${this.unit}, or blank to let makeabox choose.`
     const notches = tabCount(Math.max(...SIDES.map((key) => this.number(key))), this.number("notch") || 3 * this.number("thickness"))
     if (notches > MAX_NOTCHES) return `That is ${notches} notches along the longest side, and ${MAX_NOTCHES} is the most we draw. Use thicker material or a longer notch.`
     return ""
+  }
+
+  slopeProblem() {
+    if (!this.sloped) return ""
+    return slopeProblem({ height: this.number("height"), depth: this.number("depth"), thickness: this.number("thickness"), slope: parse(this.fields.slope),
+                          frontHeight: parse(this.fields.front_height), lid: this.lidTarget.value, unit: this.unit })
+  }
+
+  get profile() {
+    return slopedProfile({ depth: this.number("depth"), height: this.number("height"), frontHeight: parse(this.fields.front_height),
+                           slope: parse(this.fields.slope), thickness: this.number("thickness") })
   }
 
   // [narrowest, widest] notch, the same numbers as BoxRequest#notch_range.
@@ -116,13 +139,25 @@ export default class extends Controller {
   }
 
   clamp(key, value) {
-    const [low, high] = key === "notch" ? this.notchRange() : [this.step(key), Infinity]
+    const bounds = { notch: () => this.notchRange(), slope: () => [1, 89], front_height: () => [0, Math.max(0, this.number("height") - this.step(key))] }
+    const [low, high] = bounds[key]?.() ?? [this.step(key), Infinity]
     return clean(Math.min(high, Math.max(low, value)))
   }
 
   // ── field events ──
 
   edit() {
+    this.refresh()
+  }
+
+  // Upright or sloped. A sloped box starts from SLOPE_START, and swaps the
+  // lid with tabs along the back, which it cannot have, for the closed box.
+  reshape() {
+    if (this.sloped) {
+      if (this.slopeTarget.value === "") this.slopeTarget.value = SLOPE_START.slope
+      if (this.frontHeightTarget.value === "") this.frontHeightTarget.value = clean(this.number("height") * SLOPE_START.front)
+      if (this.lidTarget.value === "back") this.lidTarget.value = "full"
+    }
     this.refresh()
   }
 
@@ -146,15 +181,17 @@ export default class extends Controller {
     this.refresh()
   }
 
-  // Dragging a label left or right changes its number.
+  // Dragging a label changes its number: right or up for more, left or down
+  // for less, by whichever way the pointer has moved further.
   scrub(event) {
     const label = event.currentTarget, key = label.closest("[data-key]").dataset.key, input = this.input(key)
-    const from = event.clientX, base = this.start(key)
+    const [fromX, fromY] = [event.clientX, event.clientY], base = this.start(key)
     event.preventDefault()
     label.setPointerCapture(event.pointerId)
     this.hot = key
     const move = (drag) => {
-      input.value = this.clamp(key, base + Math.round((drag.clientX - from) / 6) * this.step(key))
+      const [dx, dy] = [drag.clientX - fromX, fromY - drag.clientY]
+      input.value = this.clamp(key, base + Math.round((Math.abs(dy) > Math.abs(dx) ? dy : dx) / 6) * this.step(key))
       this.refresh()
     }
     label.addEventListener("pointermove", move)
@@ -171,12 +208,41 @@ export default class extends Controller {
     this.refresh()
   }
 
-  // Back to a 5 × 4 × 3 in box of 1/8″ material with the default kerf.
-  // Everything else on the form is left as it is.
+  // Reset opens a popup that asks before the box is thrown away; a second click closes it.
+  ask() {
+    this.confirming(this.confirmTarget.hidden)
+  }
+
+  // No, or Escape: close the popup and go back to Reset.
+  keep() {
+    if (this.confirmTarget.hidden) return
+    this.confirming(false)
+    this.restartTarget.focus()
+  }
+
+  // A click anywhere outside Reset and its popup closes the popup.
+  dismiss(event) {
+    if (!this.confirmTarget.hidden && !event.target.closest(".reset")) this.confirming(false)
+  }
+
+  // Opens or closes the popup. Open, No has the focus, so a stray Enter keeps the box.
+  confirming(open) {
+    this.confirmTarget.hidden = !open
+    this.restartTarget.setAttribute("aria-expanded", String(open))
+    if (open) this.confirmTarget.querySelector(".no").focus()
+  }
+
+  // Back to a closed, upright 5 × 4 × 3 in box of 1/4″ material with the default kerf.
+  // The slope fields are emptied, so a sloped front starts afresh. Everything
+  // else on the form is left as it is.
   restart() {
+    this.confirming(false)
     if (this.unit !== "in") this.pageSizeTarget.value = "" // a page size in mm has no match in inches
     this.unitsTargets.forEach((radio) => { radio.checked = radio.value === "in" })
     for (const [key, value] of Object.entries(STARTING_BOX)) this.input(key).value = value
+    this.lidTarget.value = "full"
+    this.shapeTarget.value = "upright"
+    this.slopeTarget.value = this.frontHeightTarget.value = ""
     this.refresh()
   }
 
@@ -191,7 +257,7 @@ export default class extends Controller {
     const to = event.target.value
     if (to === this.unit) return
     const factor = to === "mm" ? MM_PER_INCH : 1 / MM_PER_INCH, digits = to === "mm" ? 2 : 4
-    for (const input of [...this.numberTargets, ...this.optionalTargets]) {
+    for (const input of [...this.numberTargets, ...this.optionalTargets, this.frontHeightTarget]) {
       const value = parse(input.value)
       if (Number.isFinite(value)) input.value = Number((value * factor).toFixed(digits))
     }
@@ -222,6 +288,7 @@ export default class extends Controller {
   reset() {
     try { localStorage.removeItem(STORAGE_KEY) } catch (error) { /* storage is optional */ }
     this.formTarget.reset()
+    this.slopeTarget.value = this.frontHeightTarget.value = ""
     this.unit = "in"
     this.refresh()
   }
@@ -245,6 +312,7 @@ export default class extends Controller {
     })
     this.pageSizes(unit)
     this.kerf(unit)
+    this.shapeFields()
     this.numberTargets.forEach((input) => input.closest(".field").classList.toggle("bad", !(parse(input.value) > 0)))
     this.rangeTarget.textContent = this.notchRange()[1] > 0 ? `${this.notchRange().join(" to ")} ${unit}` : ""
     this.rangeTarget.closest(".field").classList.toggle("bad", this.notchProblem())
@@ -290,6 +358,17 @@ export default class extends Controller {
     this.kerfFitTarget.dataset.zone = zone
   }
 
+  // Disabled fields are left out of the form, so an upright box sends no slope.
+  shapeFields() {
+    const sloped = this.sloped
+    this.slopedTarget.hidden = !sloped
+    this.slopeTarget.disabled = this.frontHeightTarget.disabled = !sloped
+    this.lidTarget.querySelector('option[value="back"]').disabled = sloped
+    const bad = (input) => input.closest(".field").classList.toggle("bad", sloped && !(parse(input.value) >= 0))
+    bad(this.slopeTarget)
+    bad(this.frontHeightTarget)
+  }
+
   pageSizes(unit) {
     const select = this.pageSizeTarget
     if (select.dataset.unit === unit) return
@@ -303,10 +382,14 @@ export default class extends Controller {
   // so many notches that building the preview stalls the page.
   draw() {
     if (this.problem()) return
-    const { viewBox, markup } = isoBox({
+    const box = {
       width: this.number("width"), height: this.number("height"), depth: this.number("depth"), thickness: this.number("thickness"),
-      notch: this.number("notch"), units: this.unit, lid: this.lidTarget.value, hot: this.hot
-    })
+      notch: this.number("notch"), units: this.unit, lid: this.lidTarget.value, hot: this.hot === "front_height" ? "frontHeight" : this.hot
+    }
+    const profile = this.sloped && this.profile
+    const { viewBox, markup } = profile
+      ? isoSlopedBox({ ...box, frontHeight: parse(this.fields.front_height), slope: parse(this.fields.slope) }, profile, tabCount)
+      : isoBox(box)
     this.previewTarget.setAttribute("viewBox", viewBox)
     this.previewTarget.classList.toggle("hot-thickness", this.hot === "thickness" || this.hot === "notch")
     this.previewTarget.innerHTML = markup // numbers and fixed class names only, see iso_box.js
@@ -323,6 +406,11 @@ export default class extends Controller {
     const unit = saved.units === "mm" ? "mm" : "in"
     this.unitsTargets.forEach((radio) => { radio.checked = radio.value === unit })
     this.pageSizes(unit) // the saved page size needs its option to exist first
+    // Only a sloped box saves a slope: an upright one leaves the fields disabled.
+    if (saved.slope !== undefined) {
+      this.shapeTarget.value = "sloped"
+      this.shapeFields()
+    }
     for (const [key, value] of Object.entries(saved)) {
       if (key === "metadata") { this.metadataTarget.checked = value !== "0"; continue }
       const field = this.input(key)
@@ -383,6 +471,7 @@ export default class extends Controller {
     this.cutMaterialTarget.textContent = `${this.number("thickness")} ${unit} material`
     const rows = [["Inside", `${sides} ${unit}`], ["Material", `${this.number("thickness")} ${unit}`], ["Notch length", tab],
                   ["Top", this.lidTarget.selectedOptions[0].textContent], ["Page", this.pageSizeTarget.value || "fits the box"]]
+    if (this.sloped) rows.splice(1, 0, ["Front", `${parse(this.fields.front_height)} ${unit}, sloping back at ${parse(this.fields.slope)}°`])
     this.specsTarget.replaceChildren(...rows.flatMap(([term, detail]) => {
       const dt = document.createElement("dt"), dd = document.createElement("dd")
       dt.textContent = term
