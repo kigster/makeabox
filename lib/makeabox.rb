@@ -8,7 +8,7 @@ module Makeabox
     end
   end
 
-  VERSION = '4.0.1'
+  VERSION = '5.0.0'
 
   MEMCACHED_CONFIG = {
     socket_timeout: 0.2,

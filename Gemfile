@@ -21,7 +21,7 @@ group :default do
   gem 'propshaft'
   gem 'puma', '~> 7'
   gem 'rack-timeout', require: 'rack/timeout/base'
-  gem 'rails', '~> 8.1'
+  gem 'rails', '~> 8'
   gem 'sdoc', group: :doc
   gem 'sidekiq'
   gem 'stimulus-rails'
