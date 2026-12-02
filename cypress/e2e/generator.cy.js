@@ -474,9 +474,21 @@ describe("making a box", () => {
     cy.screenshot("sloped", { capture: "viewport" })
     cy.get("dialog.cut button.x").click()
 
-    // An upright box sends no slope at all.
+    // An upright box sends no slope at all, though the slope fields still hold their numbers.
     shape().select("upright")
     cy.get(".stage svg polygon.tilted").should("not.exist")
+    field("slope").should("have.value", "60").and("be.disabled")
+    cy.intercept("GET", "/box/stream*").as("upright")
+    cy.get(".go").click()
+    cy.wait("@upright").its("request.url").should((url) => {
+      const params = new URL(url).searchParams
+      expect(params.get("box[width]")).to.eq("5")
+      expect([params.has("box[slope]"), params.has("box[front_height]")]).to.deep.eq([false, false])
+    })
+    cy.contains("dialog.cut .progress", "Ready", { timeout: 10000 })
+    cy.get("dialog.cut button.x").click()
+
+    // A sloped box's file name carries its angle.
     cy.request(`/box/download.svg?box[width]=5&box[height]=3&box[depth]=4&box[thickness]=0.245&box[slope]=60&box[front_height]=1.2`)
       .its("headers.content-disposition").should("contain", "makeabox-5x3x4in-0.245t-60deg.svg")
   })
