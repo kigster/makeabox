@@ -13,13 +13,13 @@ group :default do
   gem 'haml'
   gem 'importmap-rails'
   gem 'redis'
-  # Lids are merged but not on RubyGems yet; once 2.0.1 is released, go back to '~> 2.0', '>= 2.0.1'.
-  gem 'laser-cutter'
+  # 3.0 draws the sloped box (slope, front_height) and every lid.
+  gem 'laser-cutter', '~> 3.0'
   gem 'lograge'
   gem 'matrix'
   gem 'newrelic_rpm'
   gem 'propshaft'
-  gem 'puma', '~> 6'
+  gem 'puma', '~> 7'
   gem 'rack-timeout', require: 'rack/timeout/base'
   gem 'rails', '~> 8.1'
   gem 'sdoc', group: :doc
