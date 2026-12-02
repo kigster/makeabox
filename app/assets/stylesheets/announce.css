@@ -4,7 +4,7 @@
    the sloped shape. (A clip-path would cut away a shadow on the same element.) */
 .announce {
   --slope: 26px;
-  --deep: #9c2d0b; /* the beam, darkened to read on birch (4.5:1) and under white (6.5:1) */
+  --deep: #9c2d0b; /* the beam, darkened: 4.48:1 on birch, 3.12:1 at the plank's darkest edge (fine for 24px text), 6.43:1 under ink */
   position: fixed; z-index: 2; /* under the header, which it slides out of, and under the panels */
   top: calc(var(--header) + 12px); left: 0; right: 0;
   width: fit-content; max-width: min(640px, calc(100vw - 2 * var(--gutter))); margin-inline: auto;
@@ -96,8 +96,10 @@
   .announce .line { font-size: 14px; }
 }
 
+/* base.css already turns every animation and transition off; this puts the
+   banner and its drawing in their finished state. */
 @media (prefers-reduced-motion: reduce) {
-  .announce, .announce.in, .announce.out { transition: opacity 0.2s; transform: none; animation: none; }
+  .announce, .announce.in, .announce.out { transform: none; }
   .announce .trace { stroke-dashoffset: 0; animation: none !important; }
   .announce .slope { stroke: var(--beam); }
 }

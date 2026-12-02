@@ -4,7 +4,8 @@
 -# version must not bring back last release's news under a new number.
 - release = '5.0'
 %aside.announce{hidden: true, 'aria-label': "New in version #{release}",
-                data: {controller: 'announce', announce_key_value: "makeabox:announce:#{release}"}}
+                data: {controller: 'announce', announce_key_value: "makeabox:announce:#{release}",
+                       announce_generator_outlet: '.bench'}}
   .plank
     %svg.sketch{viewBox: '0 0 48 40', width: 48, height: 40, 'aria-hidden': 'true'}
       -# A box seen from the side: upright back, front rising part-way, then leaning back to the top.

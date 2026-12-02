@@ -26,7 +26,8 @@ describe("the release banner", () => {
   for (const [width, height] of [[1000, 800], [390, 844]]) {
     it(`sits above the heading, lined up with it, at ${width}px`, () => {
       cy.viewport(width, height)
-      banner().should("have.class", "in").should("have.css", "position", "relative")
+      // Measure once it has landed: transform settles to none when the slide-in ends.
+      banner().should("have.class", "in").should("have.css", "position", "relative").and("have.css", "transform", "none")
       cy.get(".hero h1").then(($h1) => {
         const heading = $h1[0].getBoundingClientRect()
         const box = Cypress.$("aside.announce")[0].getBoundingClientRect()
@@ -46,9 +47,11 @@ describe("the release banner", () => {
 
   it("stays gone once dismissed", () => {
     banner().find(".close").click()
-    banner().should("not.be.visible")
-    cy.reload()
     banner().should("have.attr", "hidden")
+    // The server renders it hidden anyway, so prove the controller ran and read its key.
+    cy.visit("/", { onBeforeLoad: (win) => cy.spy(win.Storage.prototype, "getItem").as("getItem") })
+    cy.get("@getItem").should("have.been.calledWith", KEY)
+    banner().should("not.have.class", "in").and("have.attr", "hidden")
     cy.get('[data-generator-target="shape"]').should("have.value", "upright")
   })
 })
