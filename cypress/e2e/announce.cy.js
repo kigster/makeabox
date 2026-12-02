@@ -14,15 +14,27 @@ describe("the release banner", () => {
     cy.screenshot("announce", { capture: "viewport" })
   })
 
-  it("keeps its full width on a narrower screen, centred under the header", () => {
-    cy.viewport(1000, 800)
-    banner().should("have.class", "in").then(($banner) => {
+  it("floats centred under the header on a wide screen", () => {
+    banner().should("have.class", "in").should("have.css", "position", "fixed").then(($banner) => {
       const box = $banner[0].getBoundingClientRect()
-      expect(box.width).to.be.greaterThan(560)
       const middle = $banner[0].ownerDocument.documentElement.clientWidth / 2 // the viewport less its scrollbar
+      expect(box.width).to.be.greaterThan(560)
       expect(Math.abs(box.left + box.width / 2 - middle)).to.be.lessThan(2)
     })
   })
+
+  for (const [width, height] of [[1000, 800], [390, 844]]) {
+    it(`sits above the heading, lined up with it, at ${width}px`, () => {
+      cy.viewport(width, height)
+      banner().should("have.class", "in").should("have.css", "position", "relative")
+      cy.get(".hero h1").then(($h1) => {
+        const heading = $h1[0].getBoundingClientRect()
+        const box = Cypress.$("aside.announce")[0].getBoundingClientRect()
+        expect(box.bottom).to.be.at.most(heading.top)
+        expect(Math.abs(box.left - heading.left)).to.be.lessThan(2)
+      })
+    })
+  }
 
   it("switches the generator to a sloped front when tried", () => {
     banner().find(".try").click()

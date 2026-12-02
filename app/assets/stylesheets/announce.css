@@ -79,8 +79,17 @@
 .announce .close:hover { background: rgb(61 38 20 / 0.12); }
 .announce :focus-visible { outline-color: var(--char); }
 
+/* Where it would cover the heading, it stops floating and takes its place in the
+   page instead: above the h1, lined up with it. */
+@media (max-width: 1180px) {
+  .announce {
+    position: relative; z-index: 1; top: auto; left: auto; right: auto;
+    margin: 14px var(--gutter) 0; max-width: calc(100% - 2 * var(--gutter));
+  }
+}
+
 @media (max-width: 640px) {
-  .announce { --slope: 18px; width: auto; left: var(--gutter); right: var(--gutter); max-width: none; }
+  .announce { --slope: 18px; width: auto; }
   .announce .plank { gap: 10px; }
   .announce .sketch { display: none; }
   .announce .words { flex-direction: column; gap: 2px; }
