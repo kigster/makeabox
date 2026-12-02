@@ -69,6 +69,10 @@ RSpec.describe BoxRequest do
     end
   end
 
+  it 'names a slope problem before a notch problem, as the form does' do
+    expect(errors_for('slope' => '20', 'notch' => '2').first).to start_with 'At 20° the slope runs'
+  end
+
   it 'names the angle in the file name' do
     expect(box.filename('svg')).to eq 'makeabox-4x3x5in-0.125t-45deg.svg'
   end

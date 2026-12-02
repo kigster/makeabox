@@ -67,10 +67,12 @@ class BoxRequest
     @errors = []
     check_dimensions
     check_optional
+    # The slope before the notch, in the order the form's hint checks them,
+    # so the hint and the server name the same problem first.
+    check_slope if errors.empty?
     check_notch if errors.empty?
     check_notch_count if errors.empty?
     check_choices
-    check_slope if errors.empty?
     errors.empty?
   end
 
