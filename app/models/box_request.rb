@@ -195,7 +195,7 @@ class BoxRequest
   # Counts the notches on the longest edge the way laser-cutter does.
   def check_notch_count
     notch = number(:notch) || (3 * number(:thickness))
-    count = (sides.max / notch).round(6).ceil + 1
+    count = (longest_edge / notch).round(6).ceil + 1
     count = (count / 2 * 2) + 1 # always odd
     return if count <= MAX_NOTCHES
 
@@ -234,6 +234,16 @@ class BoxRequest
 
     errors << "At #{trim(slope.round(2))}° from a front of #{trim(front.round(2))} #{units}, " \
               'nothing is left of the sloped panel in this material. Make the front lower.'
+  end
+
+  # The longest notched edge: a sloped panel can be longer than any side.
+  # Called once check_slope has passed, so the slope makes a box.
+  def longest_edge
+    return sides.max unless sloped?
+
+    slope, front = SLOPED.map { |key| number(key) }
+    angle = slope * Math::PI / 180
+    [sides.max, tilted_length(angle, (number(:height) - front) / Math.tan(angle), front)].max
   end
 
   # The sloped panel's length once the strips at its ends have cut it short,

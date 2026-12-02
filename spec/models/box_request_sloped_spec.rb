@@ -73,6 +73,12 @@ RSpec.describe BoxRequest do
     expect(errors_for('slope' => '20', 'notch' => '2').first).to start_with 'At 20° the slope runs'
   end
 
+  it 'counts the notches along the sloped panel, which can be the longest edge' do
+    big = { 'width' => '10', 'height' => '10', 'depth' => '10', 'thickness' => '0.025', 'notch' => '' }
+    expect(errors_for(big.merge('slope' => '', 'front_height' => ''))).to be_empty
+    expect(errors_for(big.merge('slope' => '45', 'front_height' => '0')).first).to start_with 'That is 191 notches'
+  end
+
   it 'names the angle in the file name' do
     expect(box.filename('svg')).to eq 'makeabox-4x3x5in-0.125t-45deg.svg'
   end

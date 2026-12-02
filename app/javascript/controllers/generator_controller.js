@@ -104,7 +104,9 @@ export default class extends Controller {
     const slope = this.slopeProblem()
     if (slope) return slope
     if (this.notchProblem()) return `Notch length has to be between ${this.notchRange().join(" and ")} ${this.unit}, or blank to let makeabox choose.`
-    const notches = tabCount(Math.max(...SIDES.map((key) => this.number(key))), this.number("notch") || 3 * this.number("thickness"))
+    // A sloped panel can be longer than any side, so it counts too.
+    const longest = Math.max(...SIDES.map((key) => this.number(key)), this.sloped ? this.profile?.lengths.tilted ?? 0 : 0)
+    const notches = tabCount(longest, this.number("notch") || 3 * this.number("thickness"))
     if (notches > MAX_NOTCHES) return `That is ${notches} notches along the longest side, and ${MAX_NOTCHES} is the most we draw. Use thicker material or a longer notch.`
     return ""
   }

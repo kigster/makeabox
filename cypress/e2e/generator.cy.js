@@ -157,6 +157,18 @@ describe("making a box", () => {
     cy.get(".stage svg polygon.finger").its("length").should("be.lessThan", 1500)
   })
 
+  it("counts the notches along a sloped panel longer than any side", () => {
+    for (const name of ["width", "height", "depth"]) field(name).clear().type("10")
+    field("thickness").clear().type("0.025")
+    field("notch").clear()
+    cy.get(".hint").should("be.empty")
+    cy.get('[data-generator-target="shape"]').select("sloped")
+    field("slope").clear().type("45")
+    field("front_height").clear().type("0")
+    cy.get(".hint").should("contain", "191 notches along the longest side")
+    cy.get(".go").should("be.disabled")
+  })
+
   it("starts from the defaults when what was saved is unusable", () => {
     for (const saved of ["null", "{oops", JSON.stringify({ width: "9", lid: "dome", page_size: "NOPE" })]) {
       cy.window().then((win) => win.localStorage.setItem("makeabox:settings:v1", saved))
