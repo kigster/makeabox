@@ -1,18 +1,21 @@
--# Floats out from under the header to announce what the release brought. Hidden
+-# Floats out from under the header to announce what a release brought. Hidden
 -# until announce_controller.js shows it, so it never flashes for someone who closed it.
-- release = Makeabox::VERSION.split('.').first(2).join('.')
+-# The release is the one this copy describes, not Makeabox::VERSION: bumping the
+-# version must not bring back last release's news under a new number.
+- release = '5.0'
 %aside.announce{hidden: true, 'aria-label': "New in version #{release}",
                 data: {controller: 'announce', announce_key_value: "makeabox:announce:#{release}"}}
-  %svg.sketch{viewBox: '0 0 48 40', width: 48, height: 40, 'aria-hidden': 'true'}
-    -# A box seen from the side: upright back, front rising part-way, then leaning back to the top.
-    %path.trace{d: 'M22 6 H42 V36 H6 V22', pathLength: 100}
-    %path.trace.slope{d: 'M6 22 L22 6', pathLength: 100}
-  .words
-    %strong.release
-      %span.v v
-      = release
-    %span.line
-      %b Sloped sides.
-      The front of a box can now lean back at any angle.
-  %button.try{type: 'button', data: {action: 'announce#try'}} Try it
-  %button.close{type: 'button', 'aria-label': 'Dismiss', data: {action: 'announce#dismiss'}} &times;
+  .plank
+    %svg.sketch{viewBox: '0 0 48 40', width: 48, height: 40, 'aria-hidden': 'true'}
+      -# A box seen from the side: upright back, front rising part-way, then leaning back to the top.
+      %path.trace{d: 'M22 6 H42 V36 H6 V22', pathLength: 100}
+      %path.trace.slope{d: 'M6 22 L22 6', pathLength: 100}
+    .words
+      %strong.release
+        %span.v v
+        = release
+      %span.line
+        %b Sloped sides.
+        The front of a box can now lean back at any angle.
+    %button.try{type: 'button', data: {action: 'announce#try'}} Try it
+    %button.close{type: 'button', 'aria-label': 'Dismiss', data: {action: 'announce#dismiss'}} &times;

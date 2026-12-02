@@ -14,6 +14,16 @@ describe("the release banner", () => {
     cy.screenshot("announce", { capture: "viewport" })
   })
 
+  it("keeps its full width on a narrower screen, centred under the header", () => {
+    cy.viewport(1000, 800)
+    banner().should("have.class", "in").then(($banner) => {
+      const box = $banner[0].getBoundingClientRect()
+      expect(box.width).to.be.greaterThan(560)
+      const middle = $banner[0].ownerDocument.documentElement.clientWidth / 2 // the viewport less its scrollbar
+      expect(Math.abs(box.left + box.width / 2 - middle)).to.be.lessThan(2)
+    })
+  })
+
   it("switches the generator to a sloped front when tried", () => {
     banner().find(".try").click()
     cy.get('[data-generator-target="shape"]').should("have.value", "sloped")

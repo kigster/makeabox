@@ -31,7 +31,7 @@ export default class extends Controller {
     this.element.classList.add("out")
     const hide = () => { this.element.hidden = true }
     this.element.addEventListener("transitionend", hide, { once: true })
-    setTimeout(hide, 600) // reduced motion has no transition to end
+    setTimeout(hide, 600) // in case transitionend never comes, e.g. the tab is in the background
   }
 
   get seen() {
