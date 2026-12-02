@@ -52,6 +52,10 @@ RSpec.describe BoxRequest do
     expect(errors_for('slope' => '20.12345').first).to start_with 'At 20.12° the slope runs'
   end
 
+  it 'rounds a tie the way the form does' do
+    expect(errors_for('slope' => '2.675').first).to start_with 'At 2.67° the slope runs'
+  end
+
   # The strips cut the sloped panel short at both ends; laser-cutter refuses a panel with nothing left.
   describe 'a slope that leaves nothing of the sloped panel' do
     let(:tight) { { 'height' => '3', 'depth' => '4', 'thickness' => '0.245', 'slope' => '45', 'front_height' => '2.75' } }

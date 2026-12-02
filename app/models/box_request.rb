@@ -137,6 +137,12 @@ class BoxRequest
     format('%.4f', value).sub(/\.?0+\z/, '')
   end
 
+  # Rounds the exact value, as JavaScript's toFixed(2) does: 2.675 is
+  # 2.67499... in binary, so 2.67 here as in the form's hint, not Float#round's 2.68.
+  def two_places(value)
+    value.to_r.round(2).to_f
+  end
+
   def label(key)
     LABELS.fetch(key) { key.to_s.capitalize }
   end
@@ -227,12 +233,12 @@ class BoxRequest
     angle = slope * Math::PI / 180
     run = (number(:height) - front) / Math.tan(angle)
     if run > number(:depth) + 1e-6
-      return errors << "At #{trim(slope.round(2))}° the slope runs #{trim(run.round(2))} #{units} back, deeper than the box. " \
+      return errors << "At #{trim(two_places(slope))}° the slope runs #{trim(two_places(run))} #{units} back, deeper than the box. " \
                        'Make the slope steeper, the front taller, or the box deeper.'
     end
     return if tilted_length(angle, run, front) > 1e-6
 
-    errors << "At #{trim(slope.round(2))}° from a front of #{trim(front.round(2))} #{units}, " \
+    errors << "At #{trim(two_places(slope))}° from a front of #{trim(two_places(front))} #{units}, " \
               'nothing is left of the sloped panel in this material. Make the front lower.'
   end
 

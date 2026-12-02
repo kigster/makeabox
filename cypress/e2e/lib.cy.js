@@ -164,6 +164,10 @@ describe("slopeProblem", () => {
     )
   })
 
+  it("rounds a tie the way BoxRequest does", () => {
+    expect(slopeProblem({ ...box, slope: 2.675 })).to.match(/^At 2\.67° the slope runs/)
+  })
+
   // The same box BoxRequest refuses: the strips cut the sloped panel short until nothing is left.
   it("refuses a slope that leaves nothing of the sloped panel", () => {
     const tight = { ...box, depth: 4, thickness: 0.245, frontHeight: 2.75 }
