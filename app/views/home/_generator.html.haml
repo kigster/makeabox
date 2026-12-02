@@ -50,13 +50,13 @@
           %span{data: {generator_target: 'unit'}} in
         - if name == :width
           -# On a phone the cell is too narrow for the whole label, so it says just "Reset".
-          -# Reset asks first, in a small popup beside it. No, Escape or a click elsewhere puts it away.
-          .reset{data: {action: 'keydown.esc->generator#keep click@window->generator#dismiss'}}
+          -# Reset asks first, in a small popup beside it. No, Escape, a click elsewhere or tabbing away puts it away.
+          .reset{data: {action: 'keydown.esc->generator#keep click@window->generator#dismiss focusout->generator#leave'}}
             %button.more.restart{type: 'button', 'aria-label': 'Reset to defaults', 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
-                                 data: {generator_target: 'restart', action: 'generator#ask'}}
+                                 'aria-controls': 'reset-confirm', data: {generator_target: 'restart', action: 'generator#ask'}}
               Reset
               %span.wide to defaults
-            .confirm{role: 'dialog', 'aria-label': 'Reset to defaults?', hidden: true, data: {generator_target: 'confirm'}}
+            .confirm#reset-confirm{role: 'alertdialog', 'aria-label': 'Reset to defaults?', hidden: true, data: {generator_target: 'confirm'}}
               %span Reset to defaults?
               %button.more.yes{type: 'button', data: {action: 'generator#restart'}} Yes
               %button.more.no{type: 'button', data: {action: 'generator#keep'}} No

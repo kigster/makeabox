@@ -52,6 +52,10 @@ RSpec.describe BoxRequest do
     expect(errors_for('slope' => '20.12345').first).to start_with 'At 20.12° the slope runs'
   end
 
+  it 'rounds a tie the way the form does' do
+    expect(errors_for('slope' => '2.675').first).to start_with 'At 2.67° the slope runs'
+  end
+
   # The strips cut the sloped panel short at both ends; laser-cutter refuses a panel with nothing left.
   describe 'a slope that leaves nothing of the sloped panel' do
     let(:tight) { { 'height' => '3', 'depth' => '4', 'thickness' => '0.245', 'slope' => '45', 'front_height' => '2.75' } }
@@ -67,6 +71,16 @@ RSpec.describe BoxRequest do
       expect { Laser::Cutter::Sloped::Profile.new(depth: 4, height: 3, front_height: 2.75, slope: 45, thickness: 0.245) }
         .to raise_error(Laser::Cutter::InvalidOption, /no tilted panel/)
     end
+  end
+
+  it 'names a slope problem before a notch problem, as the form does' do
+    expect(errors_for('slope' => '20', 'notch' => '2').first).to start_with 'At 20° the slope runs'
+  end
+
+  it 'counts the notches along the sloped panel, which can be the longest edge' do
+    big = { 'width' => '10', 'height' => '10', 'depth' => '10', 'thickness' => '0.025', 'notch' => '' }
+    expect(errors_for(big.merge('slope' => '', 'front_height' => ''))).to be_empty
+    expect(errors_for(big.merge('slope' => '45', 'front_height' => '0')).first).to start_with 'That is 191 notches'
   end
 
   it 'names the angle in the file name' do

@@ -107,6 +107,16 @@ describe("making a box", () => {
     field("width").should("have.value", "7")
   })
 
+  it("closes the reset popup when focus moves on, and names it as an alert dialog", () => {
+    cy.contains(".field button", "Reset to defaults").should("have.attr", "aria-controls", "reset-confirm").click()
+    cy.get("#reset-confirm").should("be.visible").and("have.attr", "role", "alertdialog")
+    cy.contains("#reset-confirm button", "Yes").focus()
+    cy.get("#reset-confirm").should("be.visible") // moving within the popup keeps it open
+    field("height").focus()
+    cy.get("#reset-confirm").should("not.be.visible")
+    cy.contains(".field button", "Reset to defaults").should("have.attr", "aria-expanded", "false")
+  })
+
   it("reads a decimal comma, and converts it", () => {
     field("thickness").clear().type("0,25")
     cy.get(".hint").should("be.empty")
@@ -145,6 +155,18 @@ describe("making a box", () => {
     // The preview keeps the last box it could draw, even when a field takes focus.
     field("width").focus()
     cy.get(".stage svg polygon.finger").its("length").should("be.lessThan", 1500)
+  })
+
+  it("counts the notches along a sloped panel longer than any side", () => {
+    for (const name of ["width", "height", "depth"]) field(name).clear().type("10")
+    field("thickness").clear().type("0.025")
+    field("notch").clear()
+    cy.get(".hint").should("be.empty")
+    cy.get('[data-generator-target="shape"]').select("sloped")
+    field("slope").clear().type("45")
+    field("front_height").clear().type("0")
+    cy.get(".hint").should("contain", "191 notches along the longest side")
+    cy.get(".go").should("be.disabled")
   })
 
   it("starts from the defaults when what was saved is unusable", () => {
@@ -438,7 +460,7 @@ describe("making a box", () => {
 
     field("slope").clear().type("20")
     cy.get(".hint").should("contain", "deeper than the box")
-      .and("have.css", "background-color", "rgb(255, 32, 32)")
+      .and("have.css", "background-color", "rgb(208, 0, 0)")
       .and("have.css", "color", "rgb(255, 255, 255)")
       .and("have.css", "font-weight", "700")
     cy.screenshot("hint", { capture: "viewport" })
@@ -452,9 +474,21 @@ describe("making a box", () => {
     cy.screenshot("sloped", { capture: "viewport" })
     cy.get("dialog.cut button.x").click()
 
-    // An upright box sends no slope at all.
+    // An upright box sends no slope at all, though the slope fields still hold their numbers.
     shape().select("upright")
     cy.get(".stage svg polygon.tilted").should("not.exist")
+    field("slope").should("have.value", "60").and("be.disabled")
+    cy.intercept("GET", "/box/stream*").as("upright")
+    cy.get(".go").click()
+    cy.wait("@upright").its("request.url").should((url) => {
+      const params = new URL(url).searchParams
+      expect(params.get("box[width]")).to.eq("5")
+      expect([params.has("box[slope]"), params.has("box[front_height]")]).to.deep.eq([false, false])
+    })
+    cy.contains("dialog.cut .progress", "Ready", { timeout: 10000 })
+    cy.get("dialog.cut button.x").click()
+
+    // A sloped box's file name carries its angle.
     cy.request(`/box/download.svg?box[width]=5&box[height]=3&box[depth]=4&box[thickness]=0.245&box[slope]=60&box[front_height]=1.2`)
       .its("headers.content-disposition").should("contain", "makeabox-5x3x4in-0.245t-60deg.svg")
   })

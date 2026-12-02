@@ -67,10 +67,12 @@ class BoxRequest
     @errors = []
     check_dimensions
     check_optional
+    # The slope before the notch, in the order the form's hint checks them,
+    # so the hint and the server name the same problem first.
+    check_slope if errors.empty?
     check_notch if errors.empty?
     check_notch_count if errors.empty?
     check_choices
-    check_slope if errors.empty?
     errors.empty?
   end
 
@@ -135,6 +137,12 @@ class BoxRequest
     format('%.4f', value).sub(/\.?0+\z/, '')
   end
 
+  # Rounds the exact value, as JavaScript's toFixed(2) does: 2.675 is
+  # 2.67499... in binary, so 2.67 here as in the form's hint, not Float#round's 2.68.
+  def two_places(value)
+    value.to_r.round(2).to_f
+  end
+
   def label(key)
     LABELS.fetch(key) { key.to_s.capitalize }
   end
@@ -193,7 +201,7 @@ class BoxRequest
   # Counts the notches on the longest edge the way laser-cutter does.
   def check_notch_count
     notch = number(:notch) || (3 * number(:thickness))
-    count = (sides.max / notch).round(6).ceil + 1
+    count = (longest_edge / notch).round(6).ceil + 1
     count = (count / 2 * 2) + 1 # always odd
     return if count <= MAX_NOTCHES
 
@@ -225,13 +233,23 @@ class BoxRequest
     angle = slope * Math::PI / 180
     run = (number(:height) - front) / Math.tan(angle)
     if run > number(:depth) + 1e-6
-      return errors << "At #{trim(slope.round(2))}° the slope runs #{trim(run.round(2))} #{units} back, deeper than the box. " \
+      return errors << "At #{trim(two_places(slope))}° the slope runs #{trim(two_places(run))} #{units} back, deeper than the box. " \
                        'Make the slope steeper, the front taller, or the box deeper.'
     end
     return if tilted_length(angle, run, front) > 1e-6
 
-    errors << "At #{trim(slope.round(2))}° from a front of #{trim(front.round(2))} #{units}, " \
+    errors << "At #{trim(two_places(slope))}° from a front of #{trim(two_places(front))} #{units}, " \
               'nothing is left of the sloped panel in this material. Make the front lower.'
+  end
+
+  # The longest notched edge: a sloped panel can be longer than any side.
+  # Called once check_slope has passed, so the slope makes a box.
+  def longest_edge
+    return sides.max unless sloped?
+
+    slope, front = SLOPED.map { |key| number(key) }
+    angle = slope * Math::PI / 180
+    [sides.max, tilted_length(angle, (number(:height) - front) / Math.tan(angle), front)].max
   end
 
   # The sloped panel's length once the strips at its ends have cut it short,
