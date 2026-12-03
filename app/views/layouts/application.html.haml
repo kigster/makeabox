@@ -17,5 +17,6 @@
         %a{href: '#discussion', data: {action: 'panels#open menu#close', panels_name_param: 'discussion'}} Discussion
         %a{href: 'https://github.com/kigster/laser-cutter', target: "_blank", data: {action: 'menu#close'}} GitHub
         %a{href: '#support', data: {action: 'panels#open menu#close', panels_name_param: 'support'}} Donate
+    = render 'shared/announcement'
     = yield
     = render 'shared/footer'

@@ -1,0 +1,29 @@
+-# Floats out from under the header to announce what a release brought. Hidden
+-# until announce_controller.js shows it, so it never flashes for someone who
+-# ticked "Do not show again". Closing it otherwise hides it for this page only.
+-# The release is the one this copy describes, not Makeabox::VERSION: bumping the
+-# version must not bring back last release's news under a new number.
+- release = '5.0'
+%aside.announce{hidden: true, 'aria-label': "New in version #{release}",
+                data: {controller: 'announce', announce_key_value: "makeabox:announce:#{release}",
+                       announce_generator_outlet: '.bench'}}
+  .plank
+    %svg.sketch{viewBox: '0 0 48 40', width: 48, height: 40, 'aria-hidden': 'true'}
+      -# A box seen from the side: upright back, front rising part-way, then leaning back to the top.
+      %path.trace{d: 'M22 6 H42 V36 H6 V22', pathLength: 100}
+      %path.trace.slope{d: 'M6 22 L22 6', pathLength: 100}
+    .words
+      %strong.release
+        %span.v v
+        = release
+      %span.line
+        %b Sloped sides.
+        The front of a box can now lean back at any angle.
+    .actions
+      %button.try{type: 'button', data: {action: 'announce#try'}} Try it
+      -# panels_controller.js on <body> opens the Discussion panel, as the menu link does.
+      %a.comment{href: '#discussion', data: {action: 'panels#open announce#dismiss', panels_name_param: 'discussion'}} Comment
+    %button.close{type: 'button', 'aria-label': 'Dismiss', data: {action: 'announce#dismiss'}} &times;
+    %label.never
+      %input{type: 'checkbox', data: {announce_target: 'never', action: 'announce#remember'}}
+      Do not show again
