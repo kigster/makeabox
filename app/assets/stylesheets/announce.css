@@ -4,10 +4,11 @@
    the sloped shape. (A clip-path would cut away a shadow on the same element.) */
 .announce {
   --slope: 26px;
+  --edge: #6b4524; /* the plank's end grain, between the birch and the burnt --char */
   --deep: #9c2d0b; /* the beam, darkened: 4.48:1 on birch, 3.12:1 at the plank's darkest edge (fine for 24px text), 6.43:1 under ink */
   position: fixed; z-index: 2; /* under the header, which it slides out of, and under the panels */
   top: calc(var(--header) + 12px); left: 0; right: 0;
-  width: fit-content; max-width: min(640px, calc(100vw - 2 * var(--gutter))); margin-inline: auto;
+  width: fit-content; max-width: min(860px, calc(100vw - 2 * var(--gutter))); margin-inline: auto;
   filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.45));
   opacity: 0;
   transform: translateY(-28px);
@@ -17,33 +18,43 @@
 .announce.in { opacity: 1; transform: none; transition-delay: 0.6s; }
 .announce.out { opacity: 0; transform: translateY(-28px); transition-duration: 0.3s; transition-delay: 0s; }
 
-/* Once it has landed it keeps bobbing gently, as if it hung in the air. */
+/* Once it has landed it rocks gently like a seesaw about its middle, as if it hung
+   in the air: as the right end rises the left end sinks, and back. ±0.45º moves each
+   end of the wide banner about 6.4px. */
 .announce.in { animation: bob 4.2s ease-in-out 1.4s infinite; }
 @keyframes bob {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -5px; }
+  0%, 100% { rotate: 0.45deg; }
+  50% { rotate: -0.45deg; }
 }
 
 .announce .plank {
   position: relative;
-  display: flex; align-items: center; gap: 14px;
-  padding: 10px 12px 10px calc(var(--slope) + 10px);
+  /* Wide: one row of sketch, release, line, buttons and close, with the small
+     print under the line, its checkbox lined up with the line's first word. */
+  display: grid; align-items: center; gap: 6px 14px;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "sketch release line actions close" ".  .  never . .";
+  padding: 10px 12px 8px calc(var(--slope) + 10px);
+  /* Its thickness shows along the right and bottom, so it reads as a board, not a sticker. */
+  border-right: 6px solid var(--edge); border-bottom: 6px solid var(--edge);
   color: var(--char);
   background:
     repeating-linear-gradient(97deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 9px),
     linear-gradient(180deg, var(--birch-light), var(--birch) 60%, var(--birch-dark));
-  clip-path: polygon(var(--slope) 0, 100% 0, 100% 100%, 0 100%);
+  /* The left end is cut on the slope; the top-right corner is mitred at 45º, so the
+     right edge reads as the board's thickness seen from an angle. */
+  clip-path: polygon(var(--slope) 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
 }
 
-/* The burnt edge along the slope, where the laser cut it. */
+/* The burnt edge along the slope, where the laser cut it, down through the bottom edge. */
 .announce .plank::before {
-  content: ""; position: absolute; inset: 0;
+  content: ""; position: absolute; inset: 0 0 -6px 0;
   clip-path: polygon(var(--slope) 0, calc(var(--slope) + 3px) 0, 3px 100%, 0 100%);
   background: var(--char); opacity: 0.85;
 }
 
 /* The little side view is drawn by the beam, then the sloped front glows. */
-.announce .sketch { flex: none; overflow: visible; }
+.announce .sketch { grid-area: sketch; overflow: visible; }
 .announce .trace {
   fill: none; stroke: var(--char); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round;
   stroke-dasharray: 100; stroke-dashoffset: 100;
@@ -56,24 +67,39 @@
   50% { filter: drop-shadow(0 0 4px var(--amber)); }
 }
 
-.announce .words { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+/* Wide, the release and the line are cells of the plank's grid; narrower, they stack in one. */
+.announce .words { display: contents; }
 .announce .release {
-  flex: none; font: 600 24px/1 "Barlow Condensed", "Archivo", sans-serif; letter-spacing: 0.02em;
+  grid-area: release; font: 600 24px/1 "Barlow Condensed", "Archivo", sans-serif; letter-spacing: 0.02em;
   color: var(--deep); text-shadow: 0 1px 0 rgb(255 255 255 / 0.35);
 }
 .announce .release .v { font-size: 0.7em; margin-right: 1px; }
-.announce .line { font-size: 15px; line-height: 1.3; }
+.announce .line { grid-area: line; font-size: 15px; line-height: 1.3; text-wrap: balance; } /* no lone last word once it wraps */
 .announce .line b { font-weight: 750; }
 
 .announce button { flex: none; cursor: pointer; border: 0; }
-.announce .try {
+.announce .actions { grid-area: actions; display: flex; gap: 8px; }
+.announce .try, .announce .comment {
   padding: 7px 14px; border-radius: 3px;
   font: 600 16px/1 "Barlow Condensed", "Archivo", sans-serif; letter-spacing: 0.04em; text-transform: uppercase;
-  color: var(--ink); background: var(--char);
+  text-decoration: none; cursor: pointer;
 }
+.announce .try { color: var(--ink); background: var(--char); }
 .announce .try:hover { background: var(--deep); }
+/* The second call to action: the same shape, drawn in outline. */
+.announce .comment { padding: 5px 12px; color: var(--char); border: 2px solid var(--char); }
+.announce .comment:hover { color: var(--deep); border-color: var(--deep); }
+
+/* Small print along the bottom edge. */
+.announce .never {
+  grid-area: never; justify-self: start;
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; line-height: 1; color: var(--char); opacity: 0.8; cursor: pointer;
+}
+.announce .never:hover { opacity: 1; }
+.announce .never input { width: 13px; height: 13px; margin: 0; accent-color: var(--deep); cursor: pointer; }
 .announce .close {
-  width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  grid-area: close; width: 28px; height: 28px; padding: 0; border-radius: 50%;
   font-size: 22px; line-height: 1; color: var(--char); background: transparent;
 }
 .announce .close:hover { background: rgb(61 38 20 / 0.12); }
@@ -88,12 +114,30 @@
   }
 }
 
+/* Narrower, the line wraps in a column about half the banner wide, the buttons
+   stay on its right, and the small print moves to the centre. */
+@media (max-width: 900px) {
+  .announce { width: auto; }
+  .announce .plank {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "sketch words actions close" "never never never never";
+  }
+  .announce .words { grid-area: words; display: flex; flex-direction: column; gap: 2px; }
+  .announce .never { justify-self: center; }
+}
+
 @media (max-width: 640px) {
-  .announce { --slope: 18px; width: auto; }
-  .announce .plank { gap: 10px; }
+  .announce { --slope: 18px; }
+  .announce.in { animation: none; } /* no rocking on a phone: it sits in the page, still */
+  .announce .plank { gap: 6px 10px; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "words actions close" "never never never"; }
   .announce .sketch { display: none; }
-  .announce .words { flex-direction: column; gap: 2px; }
   .announce .line { font-size: 14px; }
+}
+
+/* A phone has no room for half: the buttons go under the line, close keeps the corner. */
+@media (max-width: 480px) {
+  .announce .plank { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "words close" "actions actions" "never never"; }
+  .announce .close { align-self: start; }
 }
 
 /* base.css already turns every animation and transition off; this puts the

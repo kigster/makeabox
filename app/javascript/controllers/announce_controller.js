@@ -1,14 +1,17 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The release banner under the header. It drifts in once per release and stays
-// gone after it is dismissed or tried; the choice is kept in localStorage under
-// a key that names the release, so the next release announces itself afresh.
+// The release banner under the header. It drifts in on every page load until
+// the visitor ticks "Do not show again"; that choice is kept in localStorage
+// under a key that names the release, so the next release announces itself
+// afresh. Closing it, trying the feature or opening the discussion hides it
+// for this page only.
 export default class extends Controller {
   static values = { key: String }
+  static targets = ["never"]
   static outlets = ["generator"]
 
   connect() {
-    if (this.seen) return
+    if (this.never) return
     this.element.hidden = false
     // Two frames later, so the slide-in transition has a starting point.
     requestAnimationFrame(() => requestAnimationFrame(() => this.element.classList.add("in")))
@@ -26,8 +29,13 @@ export default class extends Controller {
     this.dismiss()
   }
 
+  // Saves the checkbox the moment it changes, so the choice holds even if the
+  // visitor never closes the banner.
+  remember() {
+    this.never = this.neverTarget.checked
+  }
+
   dismiss() {
-    this.seen = true
     this.element.classList.remove("in")
     this.element.classList.add("out")
     const hide = () => { this.element.hidden = true }
@@ -35,11 +43,14 @@ export default class extends Controller {
     setTimeout(hide, 600) // reduced motion turns every transition off (base.css), so transitionend never comes
   }
 
-  get seen() {
+  get never() {
     try { return localStorage.getItem(this.keyValue) === "1" } catch { return false }
   }
 
-  set seen(value) {
-    try { localStorage.setItem(this.keyValue, value ? "1" : "") } catch { /* private mode: show it again next time */ }
+  set never(value) {
+    try {
+      if (value) localStorage.setItem(this.keyValue, "1")
+      else localStorage.removeItem(this.keyValue)
+    } catch { /* private mode: it shows again next time */ }
   }
 }

@@ -31,7 +31,9 @@ RSpec.describe 'Home page' do
   it 'announces the release with sloped sides, hidden until the script shows it' do
     expect(response.body).to include(
       '<aside aria-label="New in version 5.0" class="announce" data-announce-generator-outlet=".bench" data-announce-key-value="makeabox:announce:5.0" data-controller="announce" hidden>',
-      '<b>Sloped sides.</b>', 'data-action="announce#try"', 'data-action="announce#dismiss"'
+      '<b>Sloped sides.</b>', 'data-action="announce#try"', 'data-action="announce#dismiss"',
+      '<a class="comment" data-action="panels#open announce#dismiss" data-panels-name-param="discussion" href="#discussion">',
+      '<input data-action="announce#remember" data-announce-target="never" type="checkbox">', 'Do not show again'
     )
   end
 
